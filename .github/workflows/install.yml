@@ -1,0 +1,47 @@
+name: Install
+
+# Does what the README tells a user to do, on a machine that has no mud, and then what a new user
+# does first. It takes the manifest from GitHub, not from a checkout.
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: [main]
+    paths: ["bucket/**", ".github/workflows/install.yml"]
+  schedule:
+    - cron: "11 7 * * 1" # Mondays
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install on windows-2025
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Scoop
+        run: |
+          Invoke-WebRequest https://raw.githubusercontent.com/ScoopInstaller/Install/e983215f03f87e63e341337fe106fb5fc9c35bd1/install.ps1 -OutFile "$env:RUNNER_TEMP\scoop.ps1"
+          & "$env:RUNNER_TEMP\scoop.ps1" -RunAsAdmin
+          "$env:USERPROFILE\scoop\shims" >> $env:GITHUB_PATH
+      - name: Install mud
+        run: |
+          if (Get-Command mud -ErrorAction SilentlyContinue) { throw 'this machine already has a mud' }
+          scoop bucket add mud https://github.com/flicksell/scoop-mud
+          scoop install mud
+      - name: First project
+        working-directory: ${{ runner.temp }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          (Get-Command mud).Source
+          if ((Get-Command mud).Source -ne "$env:USERPROFILE\scoop\shims\mud.exe") { throw 'mud is not the one of Scoop' }
+          mud --version
+          mud new hello
+          Set-Location hello
+          mud run | Tee-Object -Variable shown
+          if ($shown -notcontains 'Hello from hello!') { throw 'the program did not say hello' }
+      - name: Uninstall
+        run: |
+          scoop uninstall mud
+          if (Get-Command mud -ErrorAction SilentlyContinue) { throw 'mud is still there' }

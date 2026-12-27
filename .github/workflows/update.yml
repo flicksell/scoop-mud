@@ -1,0 +1,82 @@
+name: Update
+
+# Writes the newest release of mud into the manifest, with Scoop's own checkver and autoupdate.
+# Nothing outside this repository is changed, and Scoop never sees the token.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "47 */6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update
+
+jobs:
+  update:
+    name: Take the newest release
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write # for the first step
+    outputs:
+      changed: ${{ steps.push.outputs.changed }}
+    steps:
+      # GitHub stops the schedules of a repository that had no commit for 60 days. Enabling a
+      # workflow starts that count again.
+      - name: Keep the schedules
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for workflow in update.yml install.yml; do
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/enable"
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Write the manifest
+        run: |
+          Invoke-WebRequest https://raw.githubusercontent.com/ScoopInstaller/Install/e983215f03f87e63e341337fe106fb5fc9c35bd1/install.ps1 -OutFile "$env:RUNNER_TEMP\scoop.ps1"
+          & "$env:RUNNER_TEMP\scoop.ps1" -RunAsAdmin
+          & "$env:USERPROFILE\scoop\apps\scoop\current\bin\checkver.ps1" -App mud -Dir "$PWD\bucket" -Update -ThrowError
+      # checkver only prints what went wrong, so what it wrote is compared with the release.
+      - name: Check the manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          manifest() { jq -r "$1" bucket/mud.json | tr -d '\r'; }
+          url=$(manifest '.architecture["64bit"].url')
+          wanted=$(gh api repos/flicksell/mudskipper/releases/latest --jq \
+            '.tag_name[1:] as $version | .assets[] | select(.name == "mud-x86_64-pc-windows-msvc.zip") | "\($version) \(.browser_download_url) \(.digest)"')
+          written="$(manifest .version) $url sha256:$(manifest '.architecture["64bit"].hash')"
+          echo "release:  $wanted"
+          echo "manifest: $written"
+          [ "$written" = "$wanted" ]
+      - name: Commit
+        id: push
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add bucket/mud.json
+          if git diff --cached --quiet; then exit 0; fi
+          git diff --cached
+          version=$(jq -r .version bucket/mud.json | tr -d '\r')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --message "Update mud to $version"
+          gh auth setup-git
+          git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  # A push made with the token of a workflow starts no other workflow, so this one is called.
+  install:
+    name: Install
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    uses: ./.github/workflows/install.yml
