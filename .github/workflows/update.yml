@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
       - name: Write the manifest
         run: |
-          Invoke-WebRequest https://raw.githubusercontent.com/ScoopInstaller/Install/e983215f03f87e63e341337fe106fb5fc9c35bd1/install.ps1 -OutFile "$env:RUNNER_TEMP\scoop.ps1"
+          Invoke-WebRequest https://raw.githubusercontent.com/ScoopInstaller/Install/e983215f03f87e63e341337fe106fb5fc9c35bd1/install.ps1 -MaximumRetryCount 5 -RetryIntervalSec 10 -OutFile "$env:RUNNER_TEMP\scoop.ps1"
           & "$env:RUNNER_TEMP\scoop.ps1" -RunAsAdmin
           & "$env:USERPROFILE\scoop\apps\scoop\current\bin\checkver.ps1" -App mud -Dir "$PWD\bucket" -Update -ThrowError
       # checkver only prints what went wrong, so what it wrote is compared with the release.
