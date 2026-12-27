@@ -41,7 +41,8 @@ jobs:
           Set-Location hello
           mud run | Tee-Object -Variable shown
           if ($shown -notcontains 'Hello from hello!') { throw 'the program did not say hello' }
-      - name: Uninstall
+      - name: Update and uninstall
         run: |
+          scoop update mud
           scoop uninstall mud
           if (Get-Command mud -ErrorAction SilentlyContinue) { throw 'mud is still there' }
