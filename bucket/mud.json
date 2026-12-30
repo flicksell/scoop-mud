@@ -1,12 +1,12 @@
 {
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Build and package tool for C and C++ that runs CMake",
     "homepage": "https://github.com/flicksell/mudskipper",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/flicksell/mudskipper/releases/download/v0.1.0/mud-x86_64-pc-windows-msvc.zip",
-            "hash": "65fc6c70c9bf2acc08722da16b215face63e67d4c2051fff2f5de0151415df38"
+            "url": "https://github.com/flicksell/mudskipper/releases/download/v0.1.1/mud-x86_64-pc-windows-msvc.zip",
+            "hash": "2d200e23087af5f80517f7a727d79e897f8e5f3039fdfcff0c77b7b67ab7ad0b"
         }
     },
     "bin": "mud.exe",
