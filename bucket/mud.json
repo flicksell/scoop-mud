@@ -10,7 +10,10 @@
         }
     },
     "bin": "mud.exe",
-    "checkver": "github",
+    "checkver": {
+        "url": "https://raw.githubusercontent.com/flicksell/mudskipper/main/.github/release/newest.txt",
+        "regex": "v([\\d.]+)"
+    },
     "autoupdate": {
         "architecture": {
             "64bit": {
